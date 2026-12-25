@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Projeto Grau Brasil — versão estável</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b9d9;font-family:Arial,system-ui;touch-action:none}
+canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 4px #000;font-weight:900}
+#brand{position:absolute;top:10px;left:10px;background:#101923bb;border-radius:10px;padding:8px 10px;font-size:14px}
+#speed{position:absolute;top:10px;right:10px;background:#101923dd;border-radius:10px;padding:8px 12px;font-size:20px}
+#message{position:absolute;top:55px;left:10px;max-width:70%;background:#101923bb;border-radius:9px;padding:7px;font-size:12px}
+#controls{position:fixed;inset:0;pointer-events:none}
+.cluster{position:absolute;bottom:15px;display:flex;gap:8px;align-items:end;pointer-events:auto}
+.left{left:10px}.right{right:10px;flex-direction:column;align-items:center}
+.btn{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;border:2px solid #ffffff99;background:#101923dd;color:#fff;border-radius:16px;min-width:62px;height:62px;font-weight:900;font-size:13px;box-shadow:0 4px 12px #0006}
+.btn:active,.btn.on{background:#e56a19}
+.btn.round{width:78px;height:78px;border-radius:50%}
+.row{display:flex;gap:7px}.label{text-align:center;font-size:10px;color:white;text-shadow:0 2px 3px #000;margin-top:3px}
+.stack{display:flex;flex-direction:column;align-items:center}
+#start,#error{position:fixed;inset:0;z-index:10;background:linear-gradient(#0b2438aa,#07121eee);display:flex;align-items:center;justify-content:center;padding:22px;color:#fff;text-align:center}
+.panel{max-width:340px;background:#172f43;border:1px solid #ffffff55;border-radius:22px;padding:23px;box-shadow:0 12px 40px #0009}
+.panel h1{font-size:24px;margin:0 0 8px}.panel p{font-size:14px;line-height:1.45;color:#e4edf4}
+#play{background:#ff7b25;color:white;border:0;border-radius:14px;padding:14px 25px;font-size:18px;font-weight:1000;width:100%}
+
+#error{display:none;z-index:20}
+.hudBtn{position:fixed;z-index:5;pointer-events:auto;top:52px;right:10px;border:2px solid #fff9;border-radius:12px;padding:9px 11px;background:#142536eF;color:white;font-weight:900}
+#phoneBtn{top:10px;left:10px;right:auto;font-size:19px;padding:7px 11px}
+#brand{left:62px}
+#helmetBtn{top:53px;right:10px}
+.overlay{display:none;position:fixed;inset:0;z-index:30;background:#07111de8;align-items:center;justify-content:center;padding:16px;color:#fff;pointer-events:auto}
+.phonePanel{width:min(390px,100%);max-height:85vh;overflow:auto;background:#182e42;border:1px solid #ffffff55;border-radius:22px;padding:16px}
+.phoneTop{display:flex;justify-content:space-between;align-items:center;font-size:20px;margin-bottom:14px}
+.phoneTop button{background:#344b60;color:#fff;border:0;border-radius:9px;padding:8px 12px}
+.phoneGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.phoneGrid button{background:#263f56;color:white;border:1px solid #ffffff33;border-radius:12px;padding:10px 2px;font-weight:900;font-size:11px}
+#phoneContent{margin-top:14px;background:#0c1d2b;border-radius:14px;padding:13px}
+.missionChoice{display:block;width:100%;margin:8px 0;padding:12px;border:0;border-radius:10px;background:#e66f25;color:#fff;font-weight:900;text-align:left}
+.actionBtn{display:none;position:fixed;z-index:7;bottom:150px;left:50%;transform:translateX(-50%);padding:13px 19px;background:#ffb52e;color:#241600;border-radius:12px;font-weight:1000;pointer-events:auto}
+
+@media(max-width:520px){.btn{min-width:54px;height:56px;font-size:11px}.btn.round{width:68px;height:68px}.cluster{gap:5px}.left{left:5px}.right{right:5px}}
+@keyframes hitflash{from{opacity:.8}to{opacity:0}}</style>
+</head>
+<body>
+<div id="hud"><div id="brand">🏍️ PROJETO GRAU BRASIL</div><button id="phoneBtn" class="hudBtn">📱</button><div id="speed">0 km/h</div><div id="message">Acelere para andar • use as setas para virar • a polícia está atrás de você!</div></div>
+<button id="helmetBtn" class="hudBtn">🪖 COLOCAR CAPACETE</button><button id="walkBtn" class="hudBtn" style="top:100px">🚶 DESCER</button><div id="controls">
+ <div class="cluster left">
+  <div class="stack"><div class="row"><button class="btn" id="left">⬅️</button><button class="btn" id="rightTurn">➡️</button></div><div class="label">VIRAR</div></div>
+  <div class="stack"><button class="btn" id="brake">🛑</button><div class="label">FREAR / RÉ</div></div>
+ </div>
+ <div class="cluster right">
+  <div class="stack"><button class="btn" id="wheelie">⬆️ DAR GRAU</button><div class="label">SEGURE PARA EMPINAR</div></div>
+  <div class="stack"><button class="btn round" id="gas">ACELERAR</button><div class="label">SEGURE PARA ANDAR</div></div>
+ </div>
+</div>
+<div id="start"><div class="panel"><h1>🏍️ Projeto Grau Brasil</h1><p>Mapa aberto, moto pilotável, NPCs em motos e carros e polícia perseguindo você.</p><button id="play">JOGAR</button><p style="font-size:11px">O jogo precisa carregar o motor 3D pela internet.</p></div></div>
+<div id="phoneMenu" class="overlay"><div class="phonePanel"><div class="phoneTop"><b>📱 CELULAR</b><button id="closePhone">✕</button></div>
+ <div class="phoneGrid">
+  <button data-tab="missions">📋<br>MISSÕES</button><button data-tab="bikes">🏍️<br>MOTOS</button>
+  <button data-tab="settings">⚙️<br>CONFIG.</button><button data-tab="clothes">👕<br>ROUPAS</button>
+ </div><div id="phoneContent"><h3>Missões</h3><p>Escolha uma missão para começar.</p>
+ <button class="missionChoice" data-mission="1">1. Percorra 300 metros</button>
+ <button class="missionChoice" data-mission="2">2. Entregue o pacote ao Motoca Louco</button>
+ <button class="missionChoice" data-mission="3">3. Encontre a Saara perdida</button></div></div></div>
+<div id="actionBtn" class="actionBtn">INTERAGIR</div>
+<div id="stealPrompt" class="actionBtn" style="bottom:205px;background:#101923;color:white;display:none">🏍️ ROUBAR</div>
+<div id="arrest" class="overlay" style="z-index:50;background:#090d14ee"><div class="panel"><div style="font-size:48px">🚔💥</div><h1>VOCÊ FOI PRESO!</h1><p>A polícia alcançou você porque estava sem capacete.</p><button id="retry" style="width:100%;padding:15px;border:0;border-radius:12px;background:#ff7627;color:white;font-size:18px;font-weight:1000">TENTAR NOVAMENTE</button></div></div>
+<div id="error"><div class="panel"><h2>Não foi possível carregar o 3D</h2><p>Confira sua conexão e abra o jogo novamente.</p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+'use strict';
+const start=document.getElementById('start'),error=document.getElementById('error');
+if(!window.THREE){error.style.display='flex';return;}
+const THREE=window.THREE;
+let scene,camera,renderer,clock,player,police;
+let speed=0,heading=0,steer=0,gas=false,brake=false,left=false,right=false,started=false;
+let helmetOn=false,policeChasing=false,policePatrolAngle=0,mission=0,missionStage=0,missionDistance=0,walker=null,onFoot=false,saara=null,missionMarker=null,packageMarker=null,dialogNpc=null;
+let walk=false,deliveryMarker=null,arrested=false,originalBike=null,collisionFlash=null;
+let stolenFollowers=[],money=0,ownedBikes=['Grau vermelha'],selectedBike='Grau vermelha',stolenTarget=null;
+let wheelie=false,hitCooldown=0,collisionFlashTimer=0;
+const solidObstacles=[];
+const maxSpeed=25,traffic=[],walls=[];
+const mat=(color,roughness=.9)=>new THREE.MeshStandardMaterial({color,roughness});
+function addBox(parent,w,h,d,color,x,y,z){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);parent.add(m);return m;
+}
+function addSolid(x,z,r,label='obstáculo'){solidObstacles.push({x,z,r,label});}
+function addSolidRect(x,z,halfW,halfD,label='obstáculo'){solidObstacles.push({x,z,halfW,halfD,label});}
+function showCollision(msg='💥 COLISÃO!'){
+ if(hitCooldown>0)return;
+ hitCooldown=.75;
+ const flash=document.createElement('div');
+ flash.style.cssText='position:fixed;inset:0;z-index:48;background:#ff9b27;opacity:.7;pointer-events:none;animation:hitflash .32s ease-out forwards';
+ document.body.appendChild(flash);setTimeout(()=>flash.remove(),350);showMessage(msg);
+}
+function makeBike(color=0xe33425){
+ const g=new THREE.Group(),rubber=mat(0x111315),metal=mat(0xaab3ba),paint=mat(color),cloth=mat(0x202a35),skin=mat(0xc58b65);
+ for(const z of [-.78,.78]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.38,.105,10,22),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(0,.4,z);g.add(wheel);g.userData.wheels??=[];g.userData.wheels.push(wheel);}
+ addBox(g,.34,.25,1.05,color,0,.8,0);
+ const tank=new THREE.Mesh(new THREE.SphereGeometry(.34,14,12),paint);tank.scale.set(.85,.7,1.2);tank.position.set(0,1.05,-.1);g.add(tank);
+ addBox(g,.43,.13,.72,0x171b20,0,1.13,.42);
+ addBox(g,.9,.07,.08,0x20252a,0,1.32,-.7);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.48,4,8),cloth);torso.position.set(0,1.58,.22);torso.rotation.x=-.25;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),skin);head.position.set(0,2.02,.02);g.add(head);
+ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mat(0x101820));helmet.position.set(0,2.1,.02);helmet.visible=false;g.add(helmet);g.userData.helmet=helmet;
+ for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,.55,8),cloth);leg.position.set(side*.18,1.05,.48);leg.rotation.x=.3;g.add(leg);}
+ return g;
+}
+function makeCar(color=0xe9e9e9,policeCar=false){
+ const g=new THREE.Group();
+ addBox(g,1.9,.7,3.5,color,0,.68,0);
+ const cab=addBox(g,1.48,.72,1.8,0x8ca9b8,0,1.34,-.12);
+ for(const x of [-.98,.98])for(const z of [-1.1,1.1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,12),mat(0x101010));w.rotation.z=Math.PI/2;w.position.set(x,.36,z);g.add(w);}
+ if(policeCar){
+  addBox(g,1.35,.15,.32,0x222b35,0,1.78,0);
+  const r=addBox(g,.35,.18,.32,0xff2525,-.3,1.8,0),b=addBox(g,.35,.18,.32,0x278aff,.3,1.8,0);
+  g.userData.siren=[r,b];
+  addBox(g,1.94,.16,2.4,0x173f7c,0,.82,0);
+ }
+ return g;
+}
+function buildWorld(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8df);scene.fog=new THREE.Fog(0x9bc8df,70,190);
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x65705a,2));
+ const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-30,60,-20);scene.add(sun);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(5000,5000),mat(0x63865a));ground.rotation.x=-Math.PI/2;ground.position.y=-.06;scene.add(ground);
+ // Ruas em grade
+ for(let z=-80;z<=80;z+=32){const road=new THREE.Mesh(new THREE.PlaneGeometry(220,9),mat(0x343b40));road.rotation.x=-Math.PI/2;road.position.set(0,0,z);scene.add(road);}
+ for(let x=-80;x<=80;x+=32){const road=new THREE.Mesh(new THREE.PlaneGeometry(9,220),mat(0x343b40));road.rotation.x=-Math.PI/2;road.position.set(x,.005,0);scene.add(road);}
+ // Casas e prédios
+ for(let x=-86;x<=86;x+=22)for(let z=-86;z<=86;z+=22){
+  if(Math.abs(x%32)<7||Math.abs(z%32)<7)continue;
+  const h=5+Math.random()*9,w=7+Math.random()*3,d=7+Math.random()*3;
+  const colors=[0xd8c5a7,0xb9cbd2,0xc88e70,0xd8d9c8];
+  const c=colors[Math.floor(Math.random()*colors.length)];
+  addBox(scene,w,h,d,c,x,h/2,z);addBox(scene,w+.2,.3,d+.2,0x50565b,x,h+.15,z);addSolid(x,z,Math.max(w,d)*.58,'prédio');
+ }
+ // Árvores
+ for(let i=0;i<45;i++){const x=(Math.random()-.5)*180,z=(Math.random()-.5)*180;if(Math.abs(x%32)<7||Math.abs(z%32)<7)continue;addBox(scene,.35,1.8,.35,0x68452b,x,.9,z);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.1,9,8),mat(0x2f7040));crown.position.set(x,2.3,z);scene.add(crown);}
+ // Muro alto e contínuo
+ for(let k=-108;k<=108;k+=8){
+  addBox(scene,8,7,.8,0x7c858b,k,3.5,-108);addBox(scene,8,7,.8,0x7c858b,k,3.5,108);
+  addBox(scene,.8,7,8,0x7c858b,-108,3.5,k);addBox(scene,.8,7,8,0x7c858b,108,3.5,k);
+ }
+ // Pátio do desmanche, no canto sul-leste
+ const yard=addBox(scene,22,.12,18,0x4c5358,78,.02,78);
+ for(const [x,z,w,d] of [[67,78,.5,18],[89,78,.5,18],[78,69,22,.5],[72,87,10,.5],[84,87,10,.5]]){addBox(scene,w,2.2,d,0x343b40,x,1.1,z);addSolidRect(x,z,w/2,d/2,'muro do desmanche');}
+ const sign=addBox(scene,10,2,.35,0xffc52f,78,3,69.5);
+ addBox(scene,5,.12,.5,0x32b85b,78,.06,87);
+ // Player bike
+ player=makeBike();originalBike=player;player.position.set(0,0,0);scene.add(player);
+ // Tráfego em movimento
+ const trafficSpecs=[
+  ['bike',-54,-32,'z',1,0x28a05a],['bike',48,32,'z',-1,0xe2b32b],['bike',72,-64,'z',1,0x398bce],
+  ['bike',-80,64,'z',-1,0xd64a35],['bike',-40,0,'x',1,0x9b54b5],
+  ['car',-72,0,'x',1,0xc33b32],['car',65,32,'x',-1,0x2676b8],['car',-48,-64,'x',1,0xe4d7bd]
+ ];
+ for(const [kind,x,z,axis,dir,color] of trafficSpecs){const mesh=kind==='bike'?makeBike(color):makeCar(color);mesh.position.set(x,0,z);mesh.rotation.y=axis==='x'?(dir>0?Math.PI/2:-Math.PI/2):(dir>0?Math.PI:0);scene.add(mesh);traffic.push({mesh,kind,axis,dir,speed:kind==='bike'?8:6});}
+ police=makeCar(0xf1f1f1,true);police.position.set(-24,0,18);scene.add(police);
+ // Pedestre do Motoca Louco, pacote e moto Saara
+ dialogNpc=new THREE.Group();addBox(dialogNpc,.5,1.1,.35,0x283e55,0,.8,0);const npcHead=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mat(0xc58b65));npcHead.position.y=1.55;dialogNpc.add(npcHead);dialogNpc.position.set(-58,0,-54);scene.add(dialogNpc);
+ packageMarker=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,.16,24),new THREE.MeshBasicMaterial({color:0xffc02e}));packageMarker.position.set(-58,.1,-54);scene.add(packageMarker);
+ deliveryMarker=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,.16,24),new THREE.MeshBasicMaterial({color:0x35e77d,transparent:true,opacity:.7}));deliveryMarker.position.set(-12,.12,-62);deliveryMarker.visible=false;scene.add(deliveryMarker);
+ saara=makeBike(0x23a45a);saara.position.set(82,0,-82);scene.add(saara);
+ missionMarker=new THREE.Mesh(new THREE.CylinderGeometry(3,3,.16,24),new THREE.MeshBasicMaterial({color:0x37ef8a,transparent:true,opacity:.65}));missionMarker.position.set(35,.12,75);scene.add(missionMarker);
+ walker=new THREE.Group();const wbody=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.55,4,8),mat(0x253b59));wbody.position.y=1;walker.add(wbody);const whead=new THREE.Mesh(new THREE.SphereGeometry(.19,12,10),mat(0xc58b65));whead.position.y=1.52;walker.add(whead);walker.position.copy(player.position);walker.visible=false;scene.add(walker);
+ clock=new THREE.Clock();
+}
+function checkCollision(x,z,radius){
+ if(hitCooldown>0){} 
+ for(const o of solidObstacles){
+  if(o.halfW!==undefined){
+   const dx=Math.max(Math.abs(x-o.x)-o.halfW,0),dz=Math.max(Math.abs(z-o.z)-o.halfD,0);
+   if(Math.hypot(dx,dz)<radius)return true;
+  }else if(Math.hypot(x-o.x,z-o.z)<radius+o.r)return true;
+ }
+ if(police&&Math.hypot(x-police.position.x,z-police.position.z)<radius+1.3)return true;
+ return false;
+}
+function update(dt){
+ hitCooldown=Math.max(0,hitCooldown-dt);
+ const active=onFoot?walker:player;
+ const turn=(left?1:0)-(right?1:0);
+ if(!onFoot){
+  if(Math.abs(speed)>.25)heading+=turn*1.65*dt*Math.sign(speed);
+  if(gas)speed=Math.min(maxSpeed,speed+13*dt);
+  else if(!brake)speed=Math.max(0,speed-2.8*dt);
+  if(brake){if(speed>0)speed=Math.max(0,speed-20*dt);else speed=Math.max(-7,speed-7*dt);}
+  const nx=player.position.x-Math.sin(heading)*speed*dt,nz=player.position.z-Math.cos(heading)*speed*dt;
+  if(!checkCollision(nx,nz,.95)){
+   player.position.x=nx;player.position.z=nz;
+  }else{speed=-Math.abs(speed)*.22;showCollision('💥 Você bateu!');}
+  player.rotation.y=heading;
+  const lift=wheelie&&speed>3?Math.min(.32,Math.abs(speed)/25*.32):0;
+  player.rotation.x=lift?0.34:0;
+  player.position.y=lift?(.78*Math.sin(.34)+.4*(1-Math.cos(.34))):0;
+  for(const w of player.userData.wheels)w.rotation.x-=speed*dt*2.5;
+ } else {
+  if(gas||walk){heading+=turn*1.9*dt;const dir=brake?-1:1;const wx=walker.position.x-Math.sin(heading)*6*dt*dir,wz=walker.position.z-Math.cos(heading)*6*dt*dir;if(!checkCollision(wx,wz,.42)){walker.position.x=wx;walker.position.z=wz;}else showCollision('💥 Você esbarrou em um obstáculo!');}
+  walker.rotation.y=heading;player.position.copy(walker.position);
+ }
+ for(const t of traffic){
+  const p=t.mesh.position;
+  if(t.axis==='x')p.x+=t.dir*t.speed*dt;else p.z+=t.dir*t.speed*dt;
+  if(p.x>100)p.x=-100;if(p.x< -100)p.x=100;if(p.z>100)p.z=-100;if(p.z< -100)p.z=100;
+  t.mesh.rotation.y=t.axis==='x'?(t.dir>0?Math.PI/2:-Math.PI/2):(t.dir>0?Math.PI:0);
+ }
+ // Motos roubadas seguem o jogador até o desmanche.
+ for(const f of stolenFollowers){
+  const dx=player.position.x-f.position.x,dz=player.position.z-f.position.z,dist=Math.hypot(dx,dz);
+  if(dist>3){const step=Math.min(dist-2.2,13*dt);f.position.x+=dx/dist*step;f.position.z+=dz/dist*step;f.rotation.y=Math.atan2(-dx,-dz);}
+ }
+ const stealPrompt=document.getElementById('stealPrompt');
+ let closest=null,closestDist=10;
+ if(!onFoot&&!arrested){
+  for(const t of traffic){if(t.kind!=='bike'||t.stolen)continue;const d=Math.hypot(player.position.x-t.mesh.position.x,player.position.z-t.mesh.position.z);if(d<closestDist){closest=t;closestDist=d;}}
+ }
+ stolenTarget=closest;
+ stealPrompt.style.display=closest?'block':'none';
+ // Polícia não atravessa o portão do desmanche.
+ const inYard=police.position.x>67&&police.position.x<89&&police.position.z>69&&police.position.z<87;
+ if(inYard){police.position.z=68.5;policeChasing=false;}
+ // Polícia patrulha; só persegue se o jogador estiver sem capacete e a até 10 metros.
+ const pdx=player.position.x-police.position.x,pdz=player.position.z-police.position.z;
+ const pdist=Math.hypot(pdx,pdz);
+ if(!helmetOn && pdist<=10)policeChasing=true;
+ if(helmetOn)policeChasing=false;
+ if(policeChasing && !helmetOn){
+  const d=Math.max(.001,pdist),v=18;
+  police.position.x+=(pdx/d)*v*dt;police.position.z+=(pdz/d)*v*dt;
+  police.rotation.y=Math.atan2(-pdx,-pdz);
+  if(d<2.35 && !arrested){
+   arrested=true;speed=0;gas=false;brake=false;left=false;right=false;
+   const flash=document.createElement('div');flash.style.cssText='position:fixed;inset:0;z-index:49;background:#ff2020;opacity:.72;pointer-events:none;animation:hitflash .35s ease-out forwards';document.body.appendChild(flash);
+   setTimeout(()=>flash.remove(),400);
+   document.getElementById('arrest').style.display='flex';
+  }
+ }else{
+  policeChasing=false;policePatrolAngle+=.38*dt;
+  const tx=32*Math.cos(policePatrolAngle),tz=32*Math.sin(policePatrolAngle);
+  const dx=tx-police.position.x,dz=tz-police.position.z,d=Math.max(.001,Math.hypot(dx,dz));
+  police.position.x+=dx/d*8*dt;police.position.z+=dz/d*8*dt;police.rotation.y=Math.atan2(-dx,-dz);
+ }
+ if(police.position.x>67&&police.position.x<89&&police.position.z>69&&police.position.z<87){police.position.z=68.5;policeChasing=false;}
+ if(police.userData.siren){const f=Math.floor(clock.elapsedTime*8)%2;police.userData.siren[0].visible=f===0;police.userData.siren[1].visible=f===1;}
+ // Progressos de missão
+ if(mission===1&&missionStage===1){missionDistance+=Math.abs(speed)*dt;if(missionDistance>=300){missionStage=2;showMessage('Missão 1 concluída! Percurso de 300 metros.');}}
+ if(mission===2&&missionStage===1&&Math.hypot(player.position.x+12,player.position.z+62)<8){missionStage=2;deliveryMarker.visible=false;showMessage('Pacote entregue ao Motoca Louco! Missão concluída.');}
+ if(mission===3&&missionStage===1&&!onFoot&&Math.hypot(player.position.x-82,player.position.z+82)<7){missionStage=2;showMessage('Você encontrou a Saara! Aperte D para descer e INTERAGIR para pegar a Saara.');}
+ if(mission===3&&missionStage===3&&onFoot&&Math.hypot(walker.position.x-35,walker.position.z-75)<8){showMessage('Você chegou! Aperte INTERAGIR para finalizar a missão.');}
+ const nearNpc=(mission===2&&missionStage===0||mission===3&&missionStage===0)&&Math.hypot(player.position.x+58,player.position.z+54)<9;
+ const nearSaara=mission===3&&missionStage===1&&Math.hypot(player.position.x-82,player.position.z+82)<9;
+ const nearEnd=mission===3&&missionStage===2&&onFoot&&Math.hypot(player.position.x-82,player.position.z+82)<9;
+ const nearPark=mission===3&&missionStage===3&&onFoot&&Math.hypot(player.position.x-35,player.position.z-75)<9;
+ const nearScrap=stolenFollowers.length>0&&Math.hypot(player.position.x-78,player.position.z-78)<13;
+ const action=document.getElementById('actionBtn');
+ action.style.display=(nearNpc||nearSaara||nearEnd||nearPark||nearScrap)?'block':'none';
+ action.textContent=nearNpc?'FALAR COM MOTOCA LOUCO':(nearSaara?'ENCONTRAR A SAARA':(nearEnd?'PEGAR A SAARA':(nearScrap?'VENDER MOTO(S) NO DESMANCHE':'FINALIZAR MISSÃO')));
+ const desired=new THREE.Vector3(player.position.x+Math.sin(heading)*(onFoot?5.8:7),onFoot?2.8:3,player.position.z+Math.cos(heading)*(onFoot?5.8:7));
+ camera.position.lerp(desired,.12);camera.lookAt(player.position.x,onFoot?1.1:1.1,player.position.z);
+ document.getElementById('speed').textContent=Math.round(Math.abs(speed)*3.6)+' km/h';
+ if(!arrested && !helmetOn && policeChasing)showMessage('🚔 POLÍCIA PERSEGUINDO! Coloque o capacete ou fuja!');
+ else if(!arrested && helmetOn && document.getElementById('message').textContent.includes('POLÍCIA PERSEGUINDO'))showMessage('Polícia patrulhando. Você está de capacete.');
+ document.getElementById('walkBtn').textContent=onFoot?'🏍️ SUBIR':'🚶 DESCER';
+ document.getElementById('helmetBtn').textContent=helmetOn?'🪖 CAPACETE: COLOCADO':'🪖 COLOCAR CAPACETE';
+}
+function showMessage(msg){document.getElementById('message').textContent=msg;}
+function loop(){requestAnimationFrame(loop);if(!started)return;const dt=Math.min(clock.getDelta(),.04);update(dt);renderer.render(scene,camera);}
+function bindHold(id,setter){
+ const el=document.getElementById(id);
+ const down=e=>{e.preventDefault();setter(true);el.classList.add('on');try{el.setPointerCapture(e.pointerId)}catch(_){}};
+ const up=e=>{setter(false);el.classList.remove('on')};
+ el.addEventListener('pointerdown',down);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,up));
+}
+document.querySelectorAll('.missionChoice').forEach(btn=>btn.addEventListener('click',()=>selectMission(Number(btn.dataset.mission))));
+document.getElementById('retry').addEventListener('click',()=>location.reload());
+document.getElementById('play').addEventListener('click',()=>{
+ if(started)return;
+ try{buildWorld();started=true;start.style.display='none';clock.start();loop();}
+ catch(e){console.error(e);error.style.display='flex';}
+});
+
+document.getElementById('phoneBtn').addEventListener('click',()=>{document.getElementById('phoneMenu').style.display='flex';});
+document.getElementById('closePhone').addEventListener('click',()=>{document.getElementById('phoneMenu').style.display='none';});
+document.querySelectorAll('.phoneGrid button').forEach(b=>b.addEventListener('click',()=>{
+ const tab=b.dataset.tab,box=document.getElementById('phoneContent');
+ if(tab==='missions')box.innerHTML='<h3>📋 Missões</h3><button class="missionChoice" data-mission="1">1. Percorra 300 metros</button><button class="missionChoice" data-mission="2">2. Entregue o pacote ao Motoca Louco</button><button class="missionChoice" data-mission="3">3. Encontre a Saara perdida</button>';
+ else if(tab==='bikes'){
+  box.innerHTML='<h3>🏍️ Garagem</h3><p>Dinheiro: $'+money+'</p><p>Desbloqueadas: '+ownedBikes.join(', ')+'</p><p>Escolha uma moto para desbloquear:</p><button class="missionChoice" data-buy="Esportiva azul" data-price="1000">Comprar Esportiva azul — $1000</button><button class="missionChoice" data-buy="Trail verde" data-price="1500">Comprar Trail verde — $1500</button><button class="missionChoice" data-buy="Street preta" data-price="2000">Comprar Street preta — $2000</button>';
+  box.querySelectorAll('[data-buy]').forEach(b=>b.addEventListener('click',()=>{
+   const name=b.dataset.buy,price=Number(b.dataset.price);
+   if(ownedBikes.includes(name)){showMessage(name+' já está desbloqueada.');return;}
+   if(money<price){showMessage('Dinheiro insuficiente! Venda motos no desmanche.');return;}
+   money-=price;ownedBikes.push(name);showMessage(name+' desbloqueada! Saldo: $'+money);
+   box.querySelector('p').textContent='Dinheiro: $'+money;
+   box.children[1].textContent='Desbloqueadas: '+ownedBikes.join(', ');
+   b.textContent=name+' — DESBLOQUEADA';b.disabled=true;
+  }));
+ }
+ else if(tab==='settings')box.innerHTML='<h3>⚙️ Configurações</h3><p>Use as setas para virar e segure acelerar. A câmera acompanha a moto.</p>';
+ else box.innerHTML='<h3>👕 Roupas</h3><p>Pedrinho está usando roupa de pilotagem.</p>';
+ box.querySelectorAll('[data-mission]').forEach(btn=>btn.addEventListener('click',()=>selectMission(Number(btn.dataset.mission))));
+}));
+function selectMission(n){
+ mission=n;missionStage=1;missionDistance=0;
+ if(n===1){showMessage('Missão 1: percorra 300 metros!');}
+ if(n===2){missionStage=0;deliveryMarker.visible=false;showMessage('Missão 2: encontre o Motoca Louco no marcador amarelo.');}
+ if(n===3){missionStage=0;showMessage('Missão 3: fale com o Motoca Louco para descobrir onde está a Saara.');}
+ document.getElementById('phoneMenu').style.display='none';
+}
+document.getElementById('walkBtn').addEventListener('click',toggleMount);
+document.getElementById('helmetBtn').addEventListener('click',()=>{
+ helmetOn=!helmetOn;player.userData.helmet.visible=helmetOn;if(helmetOn)policeChasing=false;
+ showMessage(helmetOn?'Capacete colocado!':'Você está sem capacete. Pode andar a pé, mas a polícia pode te perseguir!');
+});
+document.getElementById('stealPrompt').addEventListener('click',()=>{
+ if(!stolenTarget)return;
+ const bike=makeBike(0x777777);bike.position.copy(stolenTarget.mesh.position);bike.rotation.y=stolenTarget.mesh.rotation.y;
+ // Remove piloto visual da moto roubada: deixa somente a motocicleta.
+ bike.children.splice(0,0);bike.userData.helmet.visible=false;
+ bike.children.filter(o=>o.geometry&&o.geometry.type==='CapsuleGeometry'||o.geometry&&o.geometry.type==='SphereGeometry').forEach(o=>{if(o.position.y>1.45)o.visible=false;});
+ scene.add(bike);stolenFollowers.push(bike);stolenTarget.stolen=true;stolenTarget.mesh.visible=false;stolenTarget=null;
+ showMessage('Moto roubada! Ela está seguindo você. Leve ao desmanche para vender.');
+});
+document.getElementById('actionBtn').addEventListener('click',()=>{
+ if(Math.hypot(player.position.x-78,player.position.z-78)<13&&stolenFollowers.length){
+  const sold=stolenFollowers.length;stolenFollowers.forEach(b=>scene.remove(b));stolenFollowers=[];
+  money+=sold*500;showMessage('Moto(s) vendida(s)! +$'+(sold*500)+' • Saldo: $'+money);return;
+ }
+ if(mission===2&&missionStage===0){missionStage=1;deliveryMarker.visible=true;showMessage('Pacote recebido! Leve até o marcador verde para entregar.');}
+ else if(mission===3&&missionStage===0){missionStage=1;showMessage('O Motoca Louco contou onde está a Saara. Siga até o marcador verde.');}
+ else if(mission===3&&missionStage===2&&onFoot){
+  const oldBike=player;oldBike.visible=true;oldBike.position.copy(walker.position);oldBike.position.x-=2.2;
+  walker.visible=false;onFoot=false;player=saara;player.position.set(82,0,-82);player.rotation.y=heading;player.visible=true;
+  helmetOn=true;player.userData.helmet.visible=true;speed=0;missionStage=3;
+  showMessage('Você subiu na Saara! Leve-a até o círculo verde em (35, 75), depois aperte D para descer.');
+ }
+ else if(mission===3&&missionStage===3&&onFoot){missionStage=4;showMessage('Aê, obrigado! Isso foi um teste. Pode ficar com ela!');}
+});
+
+bindHold('gas',v=>{if(!onFoot&&v&&!helmetOn){showMessage('🪖 Sem capacete, a polícia pode te pegar!');gas=false;}else gas=v;});bindHold('brake',v=>brake=v);
+bindHold('left',v=>left=v);bindHold('rightTurn',v=>right=v);
+bindHold('wheelie',v=>wheelie=(!onFoot&&v));
+function toggleMount(){
+ if(!started||arrested)return;
+ if(!onFoot){wheelie=false;player.rotation.x=0;player.position.y=0;onFoot=true;walker.position.copy(player.position);walker.visible=true;player.visible=false;speed=0;gas=false;showMessage('Você desceu! Segure ACELERAR para caminhar e use as setas para virar. Aperte D para subir.');}
+ else{onFoot=false;walker.visible=false;player.visible=true;player.position.copy(walker.position);showMessage('Você subiu na moto.');}
+}
+window.addEventListener('keydown',e=>{
+ if(e.key==='ArrowUp'||e.key==='w')gas=true;
+ if(e.code==='Space'&&!onFoot)wheelie=true;
+ if(e.key==='ArrowDown'||e.key==='s')brake=true;
+ if(e.key==='ArrowLeft'||e.key==='a')left=true;
+ if(e.key==='ArrowRight')right=true;
+ if(e.key.toLowerCase()==='d'&&!e.repeat)toggleMount();
+});
+window.addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='w')gas=false;if(e.code==='Space')wheelie=false;if(e.key==='ArrowDown'||e.key==='s')brake=false;if(e.key==='ArrowLeft'||e.key==='a')left=false;if(e.key==='ArrowRight')right=false;});
+window.addEventListener('blur',()=>{gas=brake=left=right=wheelie=false;});
+window.addEventListener('resize',()=>{if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+})();
+</script>
+</body>
+</html>
